@@ -13,6 +13,18 @@ declare module "redux-persist/es/types" {
   type PersistMigrate =
     (state: PersistedState, currentVersion: number) => Promise<PersistedState>;
 
+  interface MigrationRollbackRecord {
+    version: number;
+    restoredVersion: number;
+    error: unknown;
+  }
+
+  interface MigrationConfig {
+    debug?: boolean;
+    rollbackOnError?: boolean;
+    onRollback?: (record: MigrationRollbackRecord) => void;
+  }
+
   type StateReconciler<S> =
     (inboundState: any, state: S, reducedState: S, config: PersistConfig<S>) => S;
 

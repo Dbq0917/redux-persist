@@ -13,6 +13,7 @@ import {
 } from '../../src'
 import type {
   MigrationManifest,
+  MigrationRollbackRecord,
   PersistConfig,
   PersistedState,
   Persistor,
@@ -67,6 +68,19 @@ const migrations = {
 const typedMigrations: MigrationManifest = { 3: (state: PersistedState) => state }
 persistReducer({ key: 'm', storage, migrate: createMigrate(migrations) }, rootReducer)
 persistReducer({ key: 'm2', storage, migrate: createMigrate(typedMigrations, { debug: false }) }, rootReducer)
+persistReducer(
+  {
+    key: 'm3',
+    storage,
+    migrate: createMigrate(typedMigrations, {
+      rollbackOnError: true,
+      onRollback: (record: MigrationRollbackRecord) => record.version,
+    }),
+  },
+  rootReducer
+)
+// @ts-expect-error the rollback flag is boolean, not a truthy string
+createMigrate(typedMigrations, { rollbackOnError: 'yes' })
 
 // createTransform callbacks are typed, and one direction may be null
 const transform: Transform<UserState, UserState> = createTransform(

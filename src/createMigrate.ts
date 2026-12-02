@@ -1,11 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { DEFAULT_VERSION } from './constants.js'
 
-import type { PersistedState, MigrationManifest } from './types.js'
+import type {
+  PersistedState,
+  MigrationConfig,
+  MigrationManifest,
+} from './types.js'
+import { logRollback, snapshotState } from './migrationSnapshot.js'
 
 export default function createMigrate(
   migrations: MigrationManifest,
-  config?: { debug: boolean }
+  config?: MigrationConfig
 ): (state: PersistedState, currentVersion: number) => Promise<PersistedState> {
   const { debug } = config || {}
   return async function (
@@ -41,6 +46,10 @@ export default function createMigrate(
     if (process.env.NODE_ENV !== 'production' && debug)
       console.log('redux-persist: migrationKeys', migrationKeys)
     let migratedState: any = state
+    // The version the state in hand is valid for. It starts at the inbound
+    // version and advances only with a step that completes, so a rollback can
+    // restore both the state and the version a relaunch will resume from.
+    let lastGoodVersion = inboundVersion
 
     for (const versionKey of migrationKeys) {
       if (process.env.NODE_ENV !== 'production' && debug)
@@ -48,9 +57,39 @@ export default function createMigrate(
           'redux-persist: running migration for versionKey',
           versionKey
         )
-      migratedState = await migrations[versionKey](migratedState)
+      const snapshot = snapshotState(migratedState)
+      try {
+        migratedState = await migrations[versionKey](migratedState)
+      } catch (error) {
+        if (!config || !config.rollbackOnError) throw error
+        return logRollback(
+          config,
+          {
+            version: versionKey,
+            restoredVersion: lastGoodVersion,
+            error,
+          },
+          restoreVersion(snapshot, lastGoodVersion)
+        )
+      }
+      lastGoodVersion = versionKey
     }
 
-    return migratedState
+    return restoreVersion(migratedState, currentVersion)
+  }
+}
+
+// A migration step works on the state shape and usually leaves `_persist`
+// untouched, so the version is written back here: the stored version only
+// advances once every step up to it has completed.
+function restoreVersion(
+  state: PersistedState,
+  version: number
+): PersistedState {
+  if (!state || !state._persist) return state
+  if (state._persist.version === version) return state
+  return {
+    ...state,
+    _persist: { ...state._persist, version },
   }
 }

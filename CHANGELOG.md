@@ -22,6 +22,7 @@ and v7 writes the same format. See the [migration guide](docs/MigrationGuide-v7.
 - `DEFAULT_TIMEOUT` is exported (#1060)
 - A development warning when state is reset above `persistReducer` (which stops saving), and docs for resetting state on logout (#659)
 - A development warning when `replaceReducer` swaps in a `persistReducer` that saves under a different key (for example a per-user `keyPrefix`): the current state is written there, over what's stored (#1112)
+- `createMigrate`'s `rollbackOnError` config: each step snapshots the state first, and a failed step restores the last usable snapshot and its version, reports a rollback record (via `console.error` and an optional `onRollback` callback), and resumes from the failed step on the next launch; a successful run writes the current version back
 
 ### Changed
 - Redux Toolkit works without `serializableCheck.ignoredActions`: actions no longer carry functions

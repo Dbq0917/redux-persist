@@ -22,6 +22,33 @@ export interface PersistPartial {
 export type PersistMigrate =
   (state: PersistedState, currentVersion: number) => Promise<PersistedState>;
 
+/**
+ * Written when a migration step fails with `rollbackOnError` enabled: the
+ * state is restored to the snapshot taken before the failed step, and this
+ * record describes what failed and which version the restored state is at.
+ */
+export interface MigrationRollbackRecord {
+  /** Version key of the migration step that threw. */
+  version: number;
+  /** Version the restored state was last migrated to (the inbound version when the first step failed). */
+  restoredVersion: number;
+  /** The error the migration step threw or rejected with. */
+  error: unknown;
+}
+
+/**
+ * Config for `createMigrate`. With `rollbackOnError`, a failed step no longer
+ * rejects the whole migration: the state is rolled back to the snapshot taken
+ * before that step and returned with its `_persist.version` left at the last
+ * completed step, so the failed step runs again on the next launch instead of
+ * leaving half-migrated objects in storage.
+ */
+export interface MigrationConfig {
+  debug?: boolean;
+  rollbackOnError?: boolean;
+  onRollback?: (record: MigrationRollbackRecord) => void;
+}
+
 export type StateReconciler<S> =
   (inboundState: any, state: S, reducedState: S, config: PersistConfig<S>) => S;
 

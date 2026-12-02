@@ -79,9 +79,23 @@ Where Persistor is [defined below](#type-persistor)
 ```js
 createMigrate(
   migrations: MigrationManifest,
-  config?: { debug: boolean }
+  config?: {
+    debug?: boolean,
+    rollbackOnError?: boolean,
+    onRollback?: (record: MigrationRollbackRecord) => void,
+  }
 )
 ```
+
+By default a migration step that throws rejects the whole migration, and
+redux-persist keeps the stored state untouched (writes stay off for the
+session). With `rollbackOnError: true`, `createMigrate` snapshots the state
+before each step: when a step fails the state is restored to that snapshot and
+returned with its `_persist.version` left at the last completed step, and the
+failure is reported through `console.error` (and `onRollback`, if given). The
+failed step then runs again on the next launch instead of being skipped, and
+once every step succeeds the version is written back to the current version.
+See [Migrations](migrations.md).
 
 ### `type Persistor`
 ```js
